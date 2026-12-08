@@ -103,32 +103,78 @@
     return 'djb2-' + h.toString(16);
   }
 
-  /* ---------- Table API ---------- */
-  async function req(method, path, body) {
-    const opt = { method, headers: {} };
-    if (body !== undefined) { opt.headers['Content-Type'] = 'application/json'; opt.body = JSON.stringify(body); }
-    const res = await fetch('tables/' + path, opt);
-    if (!res.ok) throw new Error(method + ' ' + path + ' 실패 (' + res.status + ')');
+  /* ---------- Table API (Supabase REST) ---------- */
+  function getSupabaseConfig() {
+    const cfg = global.SUPABASE_CONFIG || {};
+    const url = String(cfg.url || '').trim().replace(/\/+$/, '');
+    const anonKey = String(cfg.anonKey || '').trim();
+    if (!url || !anonKey || url === 'YOUR_SUPABASE_URL' || anonKey === 'YOUR_SUPABASE_ANON_KEY') {
+      throw new Error('Supabase 설정이 필요합니다. js/supabase-config.js 파일에 url과 anonKey를 입력해 주세요.');
+    }
+    return { url, anonKey };
+  }
+
+  function normalizeRow(row) {
+    if (!row || typeof row !== 'object') return row;
+    if (typeof row.created_at === 'string') {
+      const ts = Date.parse(row.created_at);
+      if (!Number.isNaN(ts)) row.created_at = ts;
+    }
+    return row;
+  }
+
+  async function req(method, path, body, extraHeaders) {
+    const { url, anonKey } = getSupabaseConfig();
+    const headers = Object.assign({ apikey: anonKey }, extraHeaders || {});
+    // 레거시 JWT anon 키(eyJ...)는 Authorization 헤더도 함께 전달, sb_publishable_... 키는 apikey만 전달
+    if (anonKey.startsWith('eyJ')) headers.Authorization = 'Bearer ' + anonKey;
+    const opt = { method, headers };
+    if (body !== undefined) {
+      headers['Content-Type'] = 'application/json';
+      opt.body = JSON.stringify(body);
+    }
+    const res = await fetch(url + '/rest/v1/' + path, opt);
+    if (!res.ok) {
+      let detail = '';
+      try {
+        const errTxt = await res.text();
+        if (errTxt) {
+          const parsed = JSON.parse(errTxt);
+          detail = parsed.message || parsed.hint || errTxt;
+        }
+      } catch (e) { /* ignore */ }
+      throw new Error(method + ' ' + path + ' 실패 (' + res.status + (detail ? ': ' + detail : '') + ')');
+    }
     if (res.status === 204) return null;
     const txt = await res.text();
     return txt ? JSON.parse(txt) : null;
   }
+
   const api = {
     async list(table) {
-      let page = 1, all = [];
-      for (;;) {
-        const r = await req('GET', table + '?page=' + page + '&limit=500');
-        const data = (r && r.data) || [];
-        all = all.concat(data.filter((x) => !x.deleted));
-        if (data.length < 500 || all.length >= (r.total || 0)) break;
-        page++;
-        if (page > 20) break;
+      const limit = 500;
+      let offset = 0, all = [];
+      for (let page = 0; page < 20; page++) {
+        const data = await req('GET', table + '?select=*&order=created_at.asc&limit=' + limit + '&offset=' + offset);
+        const rows = Array.isArray(data) ? data.map(normalizeRow) : [];
+        all = all.concat(rows.filter((x) => !x.deleted));
+        if (rows.length < limit) break;
+        offset += limit;
       }
       return all;
     },
-    create: (table, data) => req('POST', table, data),
-    patch: (table, id, data) => req('PATCH', table + '/' + id, data),
-    remove: (table, id) => req('DELETE', table + '/' + id),
+    async create(table, data) {
+      const rows = await req('POST', table, data, { Prefer: 'return=representation' });
+      return Array.isArray(rows) ? normalizeRow(rows[0] || null) : normalizeRow(rows);
+    },
+    async patch(table, id, data) {
+      const rows = await req('PATCH', table + '?id=eq.' + encodeURIComponent(id), data, { Prefer: 'return=representation' });
+      return Array.isArray(rows) ? normalizeRow(rows[0] || null) : normalizeRow(rows);
+    },
+    async remove(table, id) {
+      await req('DELETE', table + '?id=eq.' + encodeURIComponent(id));
+      return null;
+    },
   };
 
   /* ---------- 사운드 (WebAudio 짧은 효과음) ---------- */

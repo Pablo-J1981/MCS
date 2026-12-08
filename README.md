@@ -24,22 +24,21 @@
 ## 📂 구조
 - `index.html`: 진입점 (하단 탭: 오늘 추첨 / 배차표 / 명예의 전당 / 관리)
 - `css/style.css`: 모바일 우선 스타일
-- `js/core.js`: 날짜·회차 계산, seed 난수, PIN 해시, Table API, 효과음
+- `js/supabase-config.js`: Supabase URL / Key 설정 파일
+- `js/core.js`: 날짜·회차 계산, seed 난수, PIN 해시, Supabase REST API, 효과음
 - `js/games.js`: 경마·룰렛·카드 게임 (seed로 결과가 정해짐)
 - `js/app.js`: 화면 렌더링과 앱 로직
+- `supabase_setup.sql`: Supabase 테이블 및 RLS 정책 생성 SQL
 
-## 🗄 데이터 (Table API)
-- `drivers`: name, pin_hash, active, sort
-- `draws`: slot_key(`YYYY-MM-DD_AM|PM`), week_key, date, slot, status(done/holiday), winner, host, rounds(JSON: game, seed, participants, loser, exempted, by), drawn_at
-- `absences`: name, date, slot(ALL/AM/PM), reason
-- `settings`: key/value (`admin`, `start_key`)
+## 🗄 데이터 (Supabase)
+- `drivers`: id(uuid), name, pin_hash, active, sort, created_at
+- `draws`: id(uuid), slot_key(`YYYY-MM-DD_AM|PM`), week_key, date, slot, status(done/holiday), winner, host, rounds(JSON: game, seed, participants, loser, exempted, by), drawn_at, created_at
+- `absences`: id(uuid), name, date, slot(ALL/AM/PM), reason, created_at
+- `settings`: id(uuid), key/value (`admin`, `start_key`), created_at
 - 브라우저 localStorage에는 로그인 정보(`dl_me`), 확인한 결과(`dl_seen`, `dl_ack`), 효과음 설정(`dl_sound`)만 저장합니다.
 
-## ⚠️ 참고
-- 미리보기 데이터와 배포 사이트 데이터는 **분리**되어 있습니다. 팀원들이 함께 쓰려면 Hosted Deploy가 필요합니다.
-- PIN은 장난 방지 수준입니다. 브라우저 코드만으로는 완벽한 보안이 불가능합니다.
-
-## 🔜 다음 단계
-1. 미리보기에서 테스트하고 수정
-2. 사용자 승인을 받아 Hosted Deploy → 링크를 단톡방에 공유
-3. 첫 접속 때 본인(관리자)이 "관리자 되기"를 누르고 첫 추첨 진행
+## 🚀 Supabase 연동 및 배포 방법
+1. Supabase 프로젝트 생성 후 **SQL Editor**에서 `supabase_setup.sql` 전체를 실행해 테이블과 RLS 정책을 생성합니다.
+2. Supabase **Project Settings > API**에서 Project URL과 `anon` (또는 `sb_publishable_...`) 키를 확인해 `js/supabase-config.js`에 입력합니다.
+3. GitHub Pages 등 정적 호스팅에 업로드합니다. (PIN은 장난 방지 수준이며 브라우저 코드만으로는 완벽한 보안이 불가능합니다.)
+4. 첫 접속 때 본인(관리자)이 "관리자 되기"를 누르고 첫 추첨을 진행합니다.
