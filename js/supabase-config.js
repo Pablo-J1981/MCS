@@ -7,5 +7,5 @@
  */
 window.SUPABASE_CONFIG = {
   url: 'https://zcffeuclzcstdqmjvdbi.supabase.co',
-  anonKey: 'YOUR_SUPABASE_ANON_KEY',
+  anonKey: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InpjZmZldWNsemNzdGRxbWp2ZGJpIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY3MzczMDUsImV4cCI6MjExMjMxMzMwNX0.aNRHTvzphqBrNBxvWuNBFFQAe8d7ZLBWbcGaaniRLJY',
 };
