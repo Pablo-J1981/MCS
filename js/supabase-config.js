@@ -6,6 +6,6 @@
  * - SUPABASE_ANON_KEY: anon public 키 (또는 Publishable key)
  */
 window.SUPABASE_CONFIG = {
-  url: 'YOUR_SUPABASE_URL',
+  url: 'https://zcffeuclzcstdqmjvdbi.supabase.co',
   anonKey: 'YOUR_SUPABASE_ANON_KEY',
 };
