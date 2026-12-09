@@ -54,6 +54,7 @@
   const colorOf = (name) => { const i = S.allDrivers.findIndex((d) => d.name === name); return PALETTE[(i < 0 ? 0 : i) % PALETTE.length]; };
   const isAdmin = () => !!(S.me && S.settings.admin === S.me.name);
   const today = () => C.today();
+  const canDrawDate = (date) => C.mondayOf(date) <= C.mondayOf(today());
 
   function isAbsent(name, date, slot) {
     return S.absences.some((a) => a.name === name && a.date === date && (a.slot === 'ALL' || !slot || a.slot === slot));
@@ -269,16 +270,16 @@
       const hi = hostInfo(nk);
       const parts = participantsFor(nk);
       const abs = absentList(date, C.splitKey(nk).slot);
-      const ready = date <= t;
+      const ready = canDrawDate(date);
       html += '<section class="card next-card">' +
-        '<span class="tagline ' + (date < t ? 'late' : '') + '">' + (date < t ? '⚠️ 밀린 회차' : ready ? '🎯 지금 추첨 가능' : '📆 다음 추첨 예정') + '</span>' +
+        '<span class="tagline ' + (date < t ? 'late' : '') + '">' + (date < t ? '⚠️ 밀린 회차' : ready ? (date === t ? '🎯 지금 추첨 가능' : '📅 이번 주 미리 추첨') : '📆 다음 주 추첨 예정') + '</span>' +
         '<div class="next-when">' + slotLabelHtml(nk) + '</div>' +
         '<div class="host-line">🎤 진행자: <b>' + (hi.host ? esc(hi.host) : (S.settings.admin ? esc(S.settings.admin) + ' (관리자)' : '누구나 (첫 추첨)')) + '</b>' +
         (hi.host ? '<span class="small muted">· 직전 당첨자</span>' : '') + '</div>' +
         '<div class="small muted" style="margin-bottom:6px">후보 ' + parts.length + '명' + (abs.length ? ' · 불참 ' + abs.length + '명' : '') + '</div>' +
         '<div class="chips" style="margin-bottom:14px">' + S.drivers.map((d) => '<span class="chip ' + (abs.includes(d.name) ? 'off' : '') + (d.name === me ? ' me' : '') + '">' + esc(d.name) + '</span>').join('') + '</div>';
       if (!ready) {
-        html += '<div class="lock-msg">⏰ ' + C.mdDow(date) + '에 추첨할 수 있어요</div>';
+        html += '<div class="lock-msg">⏰ ' + C.mdDow(C.mondayOf(date)) + '부터 추첨할 수 있어요</div>';
       } else if (hi.ok) {
         let note = '';
         if (hi.mode === 'admin' && hi.host) note = '<p class="small muted center" style="margin:8px 0 0">⭐ 관리자 권한으로 ' + esc(hi.host) + '님 대신 진행합니다' + (hi.hostAbsent ? ' (진행자 불참 중)' : '') + '</p>';
@@ -468,6 +469,7 @@
     html += '</section>';
     html += '<section class="card"><h2>📖 규칙 안내</h2><div class="small" style="line-height:1.7">' +
       '• 회차: 월 퇴근 / 화·수·목 출근+퇴근 / 금 출근 (주 8회)<br>' +
+      '• 📅 추첨 범위: 이번 주(월~금) 내 회차는 날짜 전에도 미리 추첨할 수 있어요<br>' +
       '• 🎤 <b>바통 터치</b>: 직전 회차 당첨자가 다음 회차 추첨 버튼을 눌러요<br>' +
       '• 🎮 게임: 🏇 경마(꼴찌 당첨) · 🎡 룰렛 · 🃏 카드(🚗 카드 당첨)<br>' +
       '• 🛡️ 면제권: 1인 월 1회, 당첨 직후 본인이 사용하면 나를 빼고 즉시 재추첨 (다음 회차 추첨 전까지)<br>' +
@@ -497,11 +499,11 @@
       if (admin && !hasRecordAfter(k, true)) html += '<button class="btn danger block" data-act="undoDraw" data-k="' + k + '">휴무 해제</button>';
     } else {
       const parts = participantsFor(k), abs = absentList(date, slot);
-      html += '<div class="sub">' + (k === nk ? '⏳ 다음 추첨 회차 · 진행자 ' + esc(hostFor(k) || S.settings.admin || '누구나') : '아직 추첨 전이에요') + '</div>' +
+      html += '<div class="sub">' + (k === nk ? '⏳ 다음 추첨 회차 · 진행자 ' + esc(hostFor(k) || S.settings.admin || '누구나') + (!canDrawDate(date) ? ' (' + C.mdDow(C.mondayOf(date)) + '부터 가능)' : '') : '아직 추첨 전이에요') + '</div>' +
         '<div class="small muted" style="margin-bottom:6px">후보 ' + parts.length + '명</div><div class="chips" style="margin-bottom:10px">' + parts.map((p) => '<span class="chip">' + esc(p) + '</span>').join('') + '</div>' +
         (abs.length ? '<div class="small muted" style="margin-bottom:6px">🏖 불참</div><div class="chips" style="margin-bottom:10px">' + abs.map((p) => '<span class="chip off">' + esc(p) + '</span>').join('') + '</div>' : '');
       if (admin && k >= nk) html += '<button class="btn danger block" data-act="holiday" data-k="' + k + '">🎌 휴무로 지정 (관리자)</button>';
-      if (k === nk && date <= today() && hostInfo(k).ok) html += '<button class="btn block" style="margin-top:8px" data-act="openDraw" data-k="' + k + '">🎲 추첨 시작</button>';
+      if (k === nk && canDrawDate(date) && hostInfo(k).ok) html += '<button class="btn block" style="margin-top:8px" data-act="openDraw" data-k="' + k + '"' + (parts.length ? '' : ' disabled') + '>🎲 추첨 시작</button>';
     }
     openModal(html);
   }
@@ -513,6 +515,8 @@
 
   async function openDraw(k) {
     closeModal();
+    const { date, slot } = C.splitKey(k);
+    if (!canDrawDate(date)) { toast(C.mdDow(C.mondayOf(date)) + '부터 추첨할 수 있어요'); return; }
     // 이전 회차 면제권 경고
     const prev = lastDoneBefore(k);
     if (prev && prev.winner === S.me.name && exemptCheck(prev, S.me.name).ok) {
@@ -523,7 +527,6 @@
     if (!hi.ok) { toast('진행자만 추첨할 수 있어요'); return; }
     stageOpen();
     const parts = participantsFor(k);
-    const { date, slot } = C.splitKey(k);
     const abs = absentList(date, slot);
     stageSet(slotLabelHtml(k), '🎤 진행: ' + esc(S.me.name));
     $('#stageBody').innerHTML = '<div class="round-banner"><div class="rb-main">어떤 게임으로 뽑을까요?</div><div class="rb-sub">후보 ' + parts.length + '명' + (abs.length ? ' · 불참 ' + abs.length + '명 제외' : '') + '</div></div>' +
@@ -539,13 +542,13 @@
       if (gameId === 'random') { const ids = Object.keys(G); gameId = ids[Math.floor(Math.random() * ids.length)]; }
       $('#stageBody').innerHTML = '<div class="loading"><div class="spinner"></div><p style="color:#fff">추첨 준비 중...</p></div>';
       await loadAll();
+      const { date, slot } = C.splitKey(k);
       if (S.drawMap[k]) { toast('이미 다른 사람이 추첨을 완료했어요'); closeStage(); return; }
-      if (nextPending() !== k || !hostInfo(k).ok) { toast('지금은 이 회차를 추첨할 수 없어요'); closeStage(); return; }
+      if (nextPending() !== k || !canDrawDate(date) || !hostInfo(k).ok) { toast('지금은 이 회차를 추첨할 수 없어요'); closeStage(); return; }
       const parts = participantsFor(k);
       if (!parts.length) { toast('후보가 없어요'); closeStage(); return; }
       const seed = C.newSeed();
       const loser = parts.length === 1 ? parts[0] : G[gameId].compute(seed, parts);
-      const { date, slot } = C.splitKey(k);
       const round = { game: gameId, seed, participants: parts, loser, by: S.me.name, at: Date.now() };
       // 결과를 먼저 저장 → 새로고침으로 결과를 바꿀 수 없음
       await api.create('draws', { slot_key: k, week_key: C.mondayOf(date), date, slot, status: 'done', winner: loser, host: S.me.name, rounds: JSON.stringify([round]), drawn_at: Date.now() });
@@ -606,9 +609,19 @@
       '<div class="r-name">' + esc(d.winner) + '</div><div class="r-desc">' + gameOf(last).emoji + ' ' + gameOf(last).name + (d._rounds.length > 1 ? ' · 면제 ' + (d._rounds.length - 1) + '회 후 확정' : '') + '</div>' +
       (isMe ? '<div class="r-note">' + (chk.ok ? '🛡️ 면제권 ' + exemptLeft(me, C.monthOf(d.date)) + '개 남음 · 쓰면 나를 빼고 즉시 재추첨!' : '이번엔 꼼짝없이 운전! 🫡' + (chk.why ? '<br><span class="small">' + chk.why + '</span>' : '')) + '</div>'
         : '<div class="r-note">🎤 다음 회차 추첨은 <b>' + esc(d.winner) + '</b>님이 진행합니다<br><span class="small">면제권 사용 여부는 ' + esc(d.winner) + '님이 직접 결정해요</span></div>') + '</div>';
+    const nk = nextPending();
+    const nextReady = nk && canDrawDate(C.splitKey(nk).date) && hostInfo(nk).ok && participantsFor(nk).length > 0;
     let foot = '';
-    if (isMe && chk.ok) foot += '<button class="btn gold block big" data-act="exempt" data-k="' + k + '">🛡️ 면제권 사용 → 재추첨</button><button class="btn ghost block" data-act="ackClose" data-k="' + k + '">👍 운전할게요</button>';
-    else foot += '<button class="btn block" data-act="closeStage">확인</button>';
+    if (isMe && chk.ok) {
+      foot += '<button class="btn gold block big" data-act="exempt" data-k="' + k + '">🛡️ 면제권 사용 → 재추첨</button>';
+      if (nextReady) foot += '<button class="btn block" data-act="openDraw" data-k="' + nk + '">🎲 다음 회차 바로 추첨 (' + C.slotTitle(nk) + ')</button>';
+      foot += '<button class="btn ghost block" data-act="ackClose" data-k="' + k + '">👍 운전할게요</button>';
+    } else if (nextReady) {
+      foot += '<button class="btn block big" data-act="openDraw" data-k="' + nk + '">🎲 다음 회차 바로 추첨 (' + C.slotTitle(nk) + ')</button>' +
+        '<button class="btn ghost block" data-act="closeStage">확인</button>';
+    } else {
+      foot += '<button class="btn block" data-act="closeStage">확인</button>';
+    }
     foot += '<button class="btn ghost block sm" data-act="replay" data-k="' + k + '">🎬 처음부터 다시보기</button>';
     $('#stageFoot').innerHTML = foot;
     if (isMe) sound.sad(); else sound.fanfare();
