@@ -933,10 +933,12 @@
         await runSequence(newDraw.slot_key, 0);
       } else if (changed) render();
     } catch (e) { /* transient network errors are ignored */ }
-  }`r`n  setInterval(poll, 20000);
+  }
+  setInterval(poll, 20000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) poll(); });
 
   boot();
 })();
+
 
 
