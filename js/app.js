@@ -1,4 +1,4 @@
-/* =========================================================
+﻿/* =========================================================
  * app.js - 오늘의 운전수 메인 로직
  *  - 로그인(이름 + 4자리 PIN), 바통 터치 추첨, 면제권, 불참, 휴무
  *  - 주간 배차표 / 이미지 공유, 명예의 전당
@@ -923,13 +923,20 @@
     const active = document.activeElement;
     if (active && (active.tagName === 'INPUT' || active.tagName === 'SELECT' || active.tagName === 'TEXTAREA')) return;
     try {
+      // Track existing draws before refresh so only newly observed results autoplay.
+      const knownKeys = new Set(Object.keys(S.drawMap));
       const changed = await loadAll();
       if (S.me) { const m = verifyMe(); if (!m) { S.me = null; render(); return; } }
-      if (changed) render();
-    } catch (e) { /* 네트워크 일시 오류 무시 */ }
-  }
-  setInterval(poll, 20000);
+      const newDraw = S.draws.find((d) => d.status === 'done' && !knownKeys.has(d.slot_key));
+      if (newDraw && !S.stageOpen) {
+        stageOpen();
+        await runSequence(newDraw.slot_key, 0);
+      } else if (changed) render();
+    } catch (e) { /* transient network errors are ignored */ }
+  }`r`n  setInterval(poll, 20000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) poll(); });
 
   boot();
 })();
+
+
